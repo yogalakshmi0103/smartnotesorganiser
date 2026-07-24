@@ -130,3 +130,31 @@
   display: flex;
   gap: 10px;
 }
+
+/* Markdown AI Chat Styles */
+.markdown-body p {
+  margin-bottom: 8px;
+}
+.markdown-body p:last-child {
+  margin-bottom: 0;
+}
+.markdown-body ul, .markdown-body ol {
+  padding-left: 20px;
+  margin-bottom: 12px;
+}
+.markdown-body li {
+  margin-bottom: 4px;
+}
+.markdown-body h1, .markdown-body h2, .markdown-body h3 {
+  font-weight: 700;
+  margin-bottom: 8px;
+  margin-top: 12px;
+  color: var(--accent-cyan);
+}
+.markdown-body h1:first-child, .markdown-body h2:first-child, .markdown-body h3:first-child {
+  margin-top: 0;
+}
+.markdown-body strong {
+  font-weight: 700;
+  color: #fff;
+}

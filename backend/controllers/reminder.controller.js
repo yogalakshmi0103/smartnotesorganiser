@@ -7,7 +7,7 @@ const pool = require('../config/db');
 exports.getReminders = async (req, res) => {
   try {
     const userId = req.user ? req.user.id : 1;
-    const [rows] = await pool.query('SELECT r.*, s.subject_name FROM reminders r JOIN subjects s ON r.subject_id = s.id WHERE r.user_id = ? ORDER BY r.exam_date ASC', [userId]);
+    const [rows] = await pool.query('SELECT r.*, s.subject_name FROM reminders r JOIN subjects s ON r.subject_id = s.id WHERE r.user_id = ? AND r.exam_date >= CURDATE() ORDER BY r.exam_date ASC', [userId]);
     res.json(rows);
   } catch (err) {
     res.status(500).json({ message: err.message });

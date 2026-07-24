@@ -47,8 +47,7 @@ export default function MainLayout() {
   const navItems = [
     { to: '/dashboard', icon: <LayoutDashboard size={18} />, label: 'Dashboard' },
     { to: '/subjects', icon: <BookOpen size={18} />, label: 'Subjects & Semesters' },
-    { to: '/notes', icon: <FileText size={18} />, label: 'Notes Library' },
-    { to: '/categories', icon: <Folder size={18} />, label: 'Smart Categories' },
+    { to: '/notes', icon: <FileText size={18} />, label: 'Notes Library' }
   ];
 
   const examNavItems = [

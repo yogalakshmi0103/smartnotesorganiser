@@ -4,12 +4,30 @@ import api from '../api/axiosInstance';
 export const AuthContext = createContext();
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(() => {
-    const saved = localStorage.getItem('sno_current_user');
-    return saved ? JSON.parse(saved) : null;
-  });
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true); // Start loading as true for verification
 
-  const [loading, setLoading] = useState(false);
+  useEffect(() => {
+    const verifySession = async () => {
+      const saved = localStorage.getItem('sno_current_user');
+      if (saved) {
+        try {
+          const parsed = JSON.parse(saved);
+          // Set authorization header explicitly for this check
+          await api.get('/auth/profile', {
+            headers: { Authorization: `Bearer ${parsed.token}` }
+          });
+          setUser(parsed);
+        } catch (err) {
+          console.error("Session invalid or expired", err);
+          setUser(null);
+          localStorage.removeItem('sno_current_user');
+        }
+      }
+      setLoading(false);
+    };
+    verifySession();
+  }, []);
 
   const login = async (email, password) => {
     setLoading(true);

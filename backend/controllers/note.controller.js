@@ -42,3 +42,49 @@ exports.toggleBookmark = async (req, res) => {
     res.status(500).json({ message: err.message });
   }
 };
+
+exports.updateNote = async (req, res) => {
+  try {
+    const noteId = req.params.id;
+    const { title, description } = req.body;
+    await pool.query('UPDATE notes SET title = ?, description = ? WHERE id = ?', [title, description, noteId]);
+    res.json({ message: 'Note updated successfully.' });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+};
+
+exports.deleteNote = async (req, res) => {
+  try {
+    const noteId = req.params.id;
+    await pool.query('DELETE FROM notes WHERE id = ?', [noteId]);
+    res.json({ message: 'Note deleted successfully.' });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+};
+
+exports.markNoteComplete = async (req, res) => {
+  try {
+    const noteId = req.params.id;
+    const userId = req.user ? req.user.id : 1;
+    
+    // Toggle completion status in notes table
+    await pool.query('UPDATE notes SET is_completed = NOT is_completed WHERE id = ?', [noteId]);
+    
+    // Check if it's now completed to sync with syllabus
+    const [notes] = await pool.query('SELECT is_completed, subject_id, category_name FROM notes WHERE id = ?', [noteId]);
+    if (notes.length > 0 && notes[0].is_completed) {
+      const { subject_id, category_name } = notes[0];
+      // Mark the corresponding unit as completed in study_progress
+      await pool.query(
+        'UPDATE study_progress SET is_completed = 1 WHERE user_id = ? AND subject_id = ? AND unit_name = ?',
+        [userId, subject_id, category_name]
+      );
+    }
+    
+    res.json({ message: 'Note completion toggled and synced with tracker.' });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+};

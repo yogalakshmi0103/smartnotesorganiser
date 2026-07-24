@@ -1,23 +1,11 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { Bot, Send, X, Mic, MicOff, RotateCcw } from 'lucide-react';
+import ReactMarkdown from 'react-markdown';
 import api from '../api/axiosInstance';
 
-const FLASHCARDS = [
-  { unit: 'DBMS Unit 2', q: 'What is 3NF?', a: 'A relation is in 3NF if it is in 2NF and no non-prime attribute is transitively dependent on the primary key.' },
-  { unit: 'DBMS Unit 3', q: 'What are ACID properties?', a: 'Atomicity, Consistency, Isolation, Durability — ensure reliable database transaction processing.' },
-  { unit: 'OS Unit 2', q: 'What are the 4 Deadlock conditions?', a: 'Mutual Exclusion, Hold & Wait, No Preemption, Circular Wait — all 4 must hold simultaneously.' },
-  { unit: 'CN Unit 1', q: 'TCP vs UDP?', a: 'TCP: Connection-oriented, reliable, ordered delivery. UDP: Connectionless, fast, best-effort, no guaranteed delivery.' },
-];
-
-const QUIZ = [
-  { id: 1, q: 'Which normal form eliminates transitive functional dependencies?', opts: ['1NF','2NF','3NF','BCNF'], correct: 2, explanation: '3NF ensures non-prime attributes do not transitively depend on candidate keys.' },
-  { id: 2, q: 'In ACID properties, what does "A" stand for?', opts: ['Availability','Atomicity','Authentication','Abstraction'], correct: 1, explanation: 'Atomicity ensures all-or-nothing execution — either all operations succeed or all are rolled back.' },
-  { id: 3, q: 'Which CPU scheduling algorithm gives the minimum average waiting time?', opts: ['FCFS','SJF','Round Robin','Priority'], correct: 1, explanation: 'Shortest Job First (SJF) is provably optimal for minimizing average waiting time.' },
-];
-
 export default function AILabPage() {
-  const { addToast } = useOutletContext();
+  const { addToast, subjects } = useOutletContext();
   const [activeTab, setActiveTab] = useState('flashcards');
 
   const tabs = [
@@ -47,8 +35,8 @@ export default function AILabPage() {
         ))}
       </div>
 
-      {activeTab === 'flashcards' && <FlashcardsTab />}
-      {activeTab === 'quiz' && <QuizTab />}
+      {activeTab === 'flashcards' && <FlashcardsTab subjects={subjects} addToast={addToast} />}
+      {activeTab === 'quiz' && <QuizTab subjects={subjects} addToast={addToast} />}
       {activeTab === 'summary' && <SummaryTab addToast={addToast} />}
       {activeTab === 'voice' && <VoiceTab addToast={addToast} />}
       {activeTab === 'chat' && <ChatTab />}
@@ -57,48 +45,119 @@ export default function AILabPage() {
 }
 
 /* ---- Flashcards ---- */
-function FlashcardsTab() {
+function FlashcardsTab({ subjects, addToast }) {
+  const [flashcards, setFlashcards] = useState([]);
+  const [subjectContext, setSubjectContext] = useState('');
+  const [loading, setLoading] = useState(false);
+  
   const [idx, setIdx] = useState(0);
   const [flipped, setFlipped] = useState(false);
-  const card = FLASHCARDS[idx];
+
+  const generate = async () => {
+    if (!subjectContext) return addToast('Select a subject first', 'error');
+    setLoading(true);
+    setFlashcards([]);
+    setIdx(0);
+    setFlipped(false);
+    try {
+      const res = await api.post('/ai/flashcards', { subjectContext });
+      setFlashcards(res.data);
+    } catch {
+      addToast('Failed to generate flashcards', 'error');
+    }
+    setLoading(false);
+  };
 
   return (
     <div style={{ maxWidth: '700px', margin: '0 auto' }}>
-      <div className="glass-card" style={{ padding: '32px', textAlign: 'center', marginBottom: '24px', minHeight: '260px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', position: 'relative', borderColor: flipped ? 'var(--secondary)' : 'var(--glass-border)' }} onClick={() => setFlipped(!flipped)}>
-        <span className="tag tag-unit" style={{ position: 'absolute', top: '20px', left: '20px' }}>{card.unit} · {flipped ? 'Answer' : 'Question'}</span>
-        <div style={{ fontSize: '1.25rem', fontWeight: 600, lineHeight: 1.5, color: '#ffffff' }}>
-          {flipped ? card.a : card.q}
-        </div>
-        <div style={{ position: 'absolute', bottom: '20px', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-          {flipped ? '🔄 Click to see question' : '🔄 Click to reveal answer'}
-        </div>
+      <div style={{ display: 'flex', gap: '12px', marginBottom: '20px' }}>
+        <select className="form-select" style={{ flex: 1 }} value={subjectContext} onChange={e => setSubjectContext(e.target.value)}>
+          <option value="">Select a subject to generate flashcards...</option>
+          {subjects.map(s => <option key={s.id} value={s.subject_name}>{s.subject_name}</option>)}
+        </select>
+        <button className="btn btn-primary" onClick={generate} disabled={loading || !subjectContext}>
+          {loading ? 'Generating...' : 'Generate 🃏'}
+        </button>
       </div>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '16px' }}>
-        <button className="btn btn-secondary" onClick={() => { setIdx(i => (i - 1 + FLASHCARDS.length) % FLASHCARDS.length); setFlipped(false); }} disabled={FLASHCARDS.length <= 1}>← Previous</button>
-        <span style={{ fontWeight: 700 }}>Card {idx + 1} of {FLASHCARDS.length}</span>
-        <button className="btn btn-secondary" onClick={() => { setIdx(i => (i + 1) % FLASHCARDS.length); setFlipped(false); }} disabled={FLASHCARDS.length <= 1}>Next →</button>
-      </div>
+
+      {loading && <Spinner />}
+
+      {!loading && flashcards.length > 0 && (
+        <>
+          <div className="glass-card" style={{ padding: '32px', textAlign: 'center', marginBottom: '24px', minHeight: '260px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', position: 'relative', borderColor: flipped ? 'var(--secondary)' : 'var(--glass-border)' }} onClick={() => setFlipped(!flipped)}>
+            <span className="tag tag-unit" style={{ position: 'absolute', top: '20px', left: '20px' }}>{flashcards[idx].unit} · {flipped ? 'Answer' : 'Question'}</span>
+            <div style={{ fontSize: '1.25rem', fontWeight: 600, lineHeight: 1.5, color: '#ffffff' }}>
+              {flipped ? flashcards[idx].a : flashcards[idx].q}
+            </div>
+            <div style={{ position: 'absolute', bottom: '20px', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+              {flipped ? '🔄 Click to see question' : '🔄 Click to reveal answer'}
+            </div>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '16px' }}>
+            <button className="btn btn-secondary" onClick={() => { setIdx(i => (i - 1 + flashcards.length) % flashcards.length); setFlipped(false); }} disabled={flashcards.length <= 1}>← Previous</button>
+            <span style={{ fontWeight: 700 }}>Card {idx + 1} of {flashcards.length}</span>
+            <button className="btn btn-secondary" onClick={() => { setIdx(i => (i + 1) % flashcards.length); setFlipped(false); }} disabled={flashcards.length <= 1}>Next →</button>
+          </div>
+        </>
+      )}
+
+      {!loading && flashcards.length === 0 && subjectContext && (
+        <div style={{ textAlign: 'center', color: 'var(--text-muted)' }}>Click generate to create flashcards.</div>
+      )}
     </div>
   );
 }
 
 /* ---- Quiz ---- */
-function QuizTab() {
+function QuizTab({ subjects, addToast }) {
+  const [quiz, setQuiz] = useState([]);
+  const [subjectContext, setSubjectContext] = useState('');
+  const [loading, setLoading] = useState(false);
+
   const [qIdx, setQIdx] = useState(0);
   const [answers, setAnswers] = useState({});
   const [submitted, setSubmitted] = useState(false);
-  const q = QUIZ[qIdx];
-  const score = submitted ? QUIZ.filter(q => answers[q.id] === q.correct).length : 0;
+
+  const generate = async () => {
+    if (!subjectContext) return addToast('Select a subject first', 'error');
+    setLoading(true);
+    setQuiz([]);
+    setQIdx(0);
+    setAnswers({});
+    setSubmitted(false);
+    try {
+      const res = await api.post('/ai/quiz', { subjectContext });
+      setQuiz(res.data);
+    } catch {
+      addToast('Failed to generate quiz', 'error');
+    }
+    setLoading(false);
+  };
+
+  const score = submitted ? quiz.filter(q => answers[q.id] === q.correct).length : 0;
+  const q = quiz[qIdx];
 
   return (
     <div style={{ maxWidth: '700px', margin: '0 auto' }}>
-      {!submitted ? (
+      <div style={{ display: 'flex', gap: '12px', marginBottom: '20px' }}>
+        <select className="form-select" style={{ flex: 1 }} value={subjectContext} onChange={e => setSubjectContext(e.target.value)}>
+          <option value="">Select a subject to generate practice quiz...</option>
+          {subjects.map(s => <option key={s.id} value={s.subject_name}>{s.subject_name}</option>)}
+        </select>
+        <button className="btn btn-primary" onClick={generate} disabled={loading || !subjectContext}>
+          {loading ? 'Generating...' : 'Generate 🎯'}
+        </button>
+      </div>
+
+      {loading && <Spinner />}
+
+      {!loading && quiz.length > 0 && !submitted && (
         <div className="glass-card" style={{ padding: '28px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-            <span className="tag tag-unit">Question {qIdx + 1} of {QUIZ.length}</span>
-            <span style={{ fontWeight: 700, fontSize: '0.9rem' }}>{Object.keys(answers).length}/{QUIZ.length} answered</span>
+            <span className="tag tag-unit">Question {qIdx + 1} of {quiz.length}</span>
+            <span style={{ fontWeight: 700, fontSize: '0.9rem' }}>{Object.keys(answers).length}/{quiz.length} answered</span>
           </div>
-          <h3 style={{ fontSize: '1.15rem', fontWeight: 700, marginBottom: '20px' }}>{q.q}</h3>
+          <h3 style={{ fontSize: '1.15rem', fontWeight: 700, marginBottom: '20px' }}>{q.question}</h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '24px' }}>
             {q.opts.map((opt, i) => (
               <div key={i} onClick={() => setAnswers(a => ({ ...a, [q.id]: i }))}
@@ -111,25 +170,27 @@ function QuizTab() {
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between' }}>
             <button className="btn btn-secondary" onClick={() => setQIdx(i => Math.max(0, i - 1))} disabled={qIdx === 0}>← Prev</button>
-            {qIdx < QUIZ.length - 1
+            {qIdx < quiz.length - 1
               ? <button className="btn btn-primary" onClick={() => setQIdx(i => i + 1)}>Next →</button>
               : <button className="btn btn-success" onClick={() => setSubmitted(true)}>Submit Quiz ✓</button>
             }
           </div>
         </div>
-      ) : (
+      )}
+
+      {!loading && quiz.length > 0 && submitted && (
         <div className="glass-card" style={{ padding: '32px', textAlign: 'center' }}>
-          <div style={{ fontSize: '3rem', marginBottom: '12px' }}>{score === QUIZ.length ? '🏆' : score >= QUIZ.length / 2 ? '👍' : '📚'}</div>
-          <h2 style={{ fontSize: '1.5rem', fontWeight: 800, marginBottom: '8px' }}>Score: {score}/{QUIZ.length}</h2>
-          <p style={{ color: 'var(--text-muted)', marginBottom: '24px' }}>{score === QUIZ.length ? 'Perfect! Excellent preparation!' : 'Keep studying and retake the quiz!'}</p>
+          <div style={{ fontSize: '3rem', marginBottom: '12px' }}>{score === quiz.length ? '🏆' : score >= quiz.length / 2 ? '👍' : '📚'}</div>
+          <h2 style={{ fontSize: '1.5rem', fontWeight: 800, marginBottom: '8px' }}>Score: {score}/{quiz.length}</h2>
+          <p style={{ color: 'var(--text-muted)', marginBottom: '24px' }}>{score === quiz.length ? 'Perfect! Excellent preparation!' : 'Keep studying and retake the quiz!'}</p>
           <div style={{ textAlign: 'left', marginBottom: '24px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            {QUIZ.map(q => {
-              const userAns = answers[q.id];
-              const isCorrect = userAns === q.correct;
+            {quiz.map(qz => {
+              const userAns = answers[qz.id];
+              const isCorrect = userAns === qz.correct;
               return (
-                <div key={q.id} style={{ padding: '14px', borderRadius: '8px', background: isCorrect ? 'rgba(16,185,129,0.1)' : 'rgba(244,63,94,0.1)', border: `1px solid ${isCorrect ? 'rgba(16,185,129,0.4)' : 'rgba(244,63,94,0.4)'}` }}>
-                  <p style={{ fontWeight: 600, fontSize: '0.9rem', marginBottom: '6px' }}>{isCorrect ? '✅' : '❌'} {q.q}</p>
-                  <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>💡 {q.explanation}</p>
+                <div key={qz.id} style={{ padding: '14px', borderRadius: '8px', background: isCorrect ? 'rgba(16,185,129,0.1)' : 'rgba(244,63,94,0.1)', border: `1px solid ${isCorrect ? 'rgba(16,185,129,0.4)' : 'rgba(244,63,94,0.4)'}` }}>
+                  <p style={{ fontWeight: 600, fontSize: '0.9rem', marginBottom: '6px' }}>{isCorrect ? '✅' : '❌'} {qz.question}</p>
+                  <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>💡 {qz.explanation}</p>
                 </div>
               );
             })}
@@ -236,7 +297,7 @@ function VoiceTab({ addToast }) {
 /* ---- AI Chat ---- */
 function ChatTab() {
   const [messages, setMessages] = useState([
-    { role: 'bot', text: '👋 Hi! I am your AI Study Assistant. Ask me anything about DBMS, OS, Computer Networks, or any engineering topic from your notes!' }
+    { role: 'bot', text: '👋 Hi! I am your AI Study Assistant powered by Google Gemini. Ask me anything about your engineering subjects!' }
   ]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
@@ -266,13 +327,13 @@ function ChatTab() {
           <Bot size={22} />
           <div>
             <div style={{ fontWeight: 700 }}>AI Study Assistant</div>
-            <div style={{ fontSize: '0.8rem', opacity: 0.85 }}>Powered by AI · Always available</div>
+            <div style={{ fontSize: '0.8rem', opacity: 0.85 }}>Powered by Google Gemini</div>
           </div>
         </div>
         <div style={{ flex: 1, overflowY: 'auto', padding: '16px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
           {messages.map((msg, i) => (
-            <div key={i} style={{ maxWidth: '82%', padding: '10px 14px', borderRadius: '14px', fontSize: '0.9rem', lineHeight: 1.5, alignSelf: msg.role === 'user' ? 'flex-end' : 'flex-start', background: msg.role === 'user' ? 'var(--primary)' : 'var(--bg-glass)', border: msg.role === 'bot' ? '1px solid var(--glass-border)' : 'none', color: msg.role === 'user' ? '#fff' : 'var(--text-main)' }}>
-              {msg.text}
+            <div key={i} style={{ maxWidth: '82%', padding: '10px 14px', borderRadius: '14px', fontSize: '0.9rem', lineHeight: 1.5, alignSelf: msg.role === 'user' ? 'flex-end' : 'flex-start', background: msg.role === 'user' ? 'var(--primary)' : 'var(--bg-glass)', border: msg.role === 'bot' ? '1px solid var(--glass-border)' : 'none', color: msg.role === 'user' ? '#fff' : 'var(--text-main)' }} className={msg.role === 'bot' ? 'markdown-body' : ''}>
+              {msg.role === 'bot' ? <ReactMarkdown>{msg.text}</ReactMarkdown> : msg.text}
             </div>
           ))}
           {loading && <div style={{ alignSelf: 'flex-start', color: 'var(--text-muted)', fontSize: '0.88rem', padding: '10px 14px', background: 'var(--bg-glass)', borderRadius: '14px', border: '1px solid var(--glass-border)' }}>⏳ Thinking...</div>}
@@ -285,4 +346,10 @@ function ChatTab() {
       </div>
     </div>
   );
+}
+
+function Spinner() {
+  return <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100px' }}>
+    <div style={{ width: '30px', height: '30px', border: '3px solid var(--glass-border)', borderTop: '3px solid var(--primary)', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }}></div>
+  </div>;
 }

@@ -9,10 +9,16 @@ export default function SubjectsPage() {
   const { addToast } = useOutletContext();
   const [subjects, setSubjects] = useState([]);
   const [notes, setNotes] = useState([]);
-  const [semester, setSemester] = useState(5);
+  const [semester, setSemester] = useState(() => {
+    return parseInt(localStorage.getItem('sno_selected_semester')) || 1;
+  });
   const [showModal, setShowModal] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [form, setForm] = useState({ subject_name: '', subject_code: '', semester: 5, color_code: '#6366f1' });
+  const [form, setForm] = useState({ subject_name: '', subject_code: '', semester: 1, color_code: '#6366f1' });
+
+  useEffect(() => {
+    localStorage.setItem('sno_selected_semester', semester);
+  }, [semester]);
 
   useEffect(() => {
     Promise.all([api.get('/subjects'), api.get('/notes')])

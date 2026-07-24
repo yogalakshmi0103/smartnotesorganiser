@@ -6,7 +6,11 @@ const upload = require('../middleware/upload.middleware');
 
 router.get('/', verifyToken, async (req, res) => {
   try {
-    const [rows] = await pool.query('SELECT qp.*, s.subject_name FROM question_papers qp LEFT JOIN subjects s ON qp.subject_id = s.id ORDER BY qp.year DESC');
+    const userId = req.user ? req.user.id : 1;
+    const [rows] = await pool.query(
+      'SELECT qp.*, s.subject_name, s.semester FROM question_papers qp JOIN subjects s ON qp.subject_id = s.id WHERE s.user_id = ? ORDER BY qp.year DESC',
+      [userId]
+    );
     res.json(rows);
   } catch (err) {
     res.status(500).json({ message: err.message });
