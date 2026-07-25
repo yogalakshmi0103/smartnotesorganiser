@@ -3,7 +3,7 @@ import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import {
   LayoutDashboard, BookOpen, FileText, Folder, Star, TrendingUp,
-  Bell, Archive, FlaskConical, Search, Sun, Moon, LogOut, Upload, X
+  Bell, Archive, FlaskConical, Search, Sun, Moon, LogOut, Upload, X, Menu
 } from 'lucide-react';
 import api from '../api/axiosInstance';
 import Toast from './Toast';
@@ -17,6 +17,7 @@ export default function MainLayout() {
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [subjects, setSubjects] = useState([]);
   const [remindersCount, setRemindersCount] = useState(0);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
   useEffect(() => {
     document.body.setAttribute('data-theme', theme);
@@ -24,7 +25,13 @@ export default function MainLayout() {
 
   useEffect(() => {
     api.get('/subjects').then(res => setSubjects(res.data)).catch(() => {});
-    api.get('/reminders').then(res => setRemindersCount(res.data.length)).catch(() => {});
+    api.get('/reminders').then(res => {
+      const activeCount = res.data.filter(rem => {
+        const deadline = new Date(`${rem.exam_date.split('T')[0]}T${rem.exam_time || '23:59:00'}`);
+        return deadline > new Date();
+      }).length;
+      setRemindersCount(activeCount);
+    }).catch(() => {});
   }, []);
 
   const handleLogout = () => {
@@ -61,8 +68,11 @@ export default function MainLayout() {
 
   return (
     <div id="app-container">
+      {/* Mobile Sidebar Overlay */}
+      <div className={`sidebar-overlay ${isSidebarOpen ? 'sidebar-open' : ''}`} onClick={() => setIsSidebarOpen(false)}></div>
+
       {/* Sidebar */}
-      <aside className="sidebar">
+      <aside className={`sidebar ${isSidebarOpen ? 'sidebar-open' : ''}`}>
         <div className="sidebar-brand">
           <div className="brand-logo"><BookOpen size={20} /></div>
           <div className="brand-text">SmartNotes</div>
@@ -72,7 +82,7 @@ export default function MainLayout() {
           <li className="sidebar-section-label">Main Workspace</li>
           {navItems.map(item => (
             <li key={item.to} className="nav-item">
-              <NavLink to={item.to} className={({ isActive }) => isActive ? 'active-link' : ''}>
+              <NavLink to={item.to} className={({ isActive }) => isActive ? 'active-link' : ''} onClick={() => setIsSidebarOpen(false)}>
                 {({ isActive }) => (
                   <span style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 14px', borderRadius: '8px', color: isActive ? '#fff' : 'var(--text-muted)', background: isActive ? 'linear-gradient(135deg,var(--primary),var(--secondary))' : 'transparent', boxShadow: isActive ? '0 4px 14px var(--primary-glow)' : 'none', fontWeight: isActive ? 600 : 500, fontSize: '0.95rem', transition: 'all 0.2s' }}>
                     {item.icon}{item.label}
@@ -85,7 +95,7 @@ export default function MainLayout() {
           <li className="sidebar-section-label">Exam Preparation</li>
           {examNavItems.map(item => (
             <li key={item.to} className="nav-item">
-              <NavLink to={item.to}>
+              <NavLink to={item.to} onClick={() => setIsSidebarOpen(false)}>
                 {({ isActive }) => (
                   <span style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 14px', borderRadius: '8px', color: isActive ? '#fff' : 'var(--text-muted)', background: isActive ? 'linear-gradient(135deg,var(--primary),var(--secondary))' : 'transparent', boxShadow: isActive ? '0 4px 14px var(--primary-glow)' : 'none', fontWeight: isActive ? 600 : 500, fontSize: '0.95rem', transition: 'all 0.2s' }}>
                     {item.icon}{item.label}
@@ -97,7 +107,7 @@ export default function MainLayout() {
 
           <li className="sidebar-section-label">AI Study Suite</li>
           <li className="nav-item">
-            <NavLink to="/ai-lab">
+            <NavLink to="/ai-lab" onClick={() => setIsSidebarOpen(false)}>
               {({ isActive }) => (
                 <span style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 14px', borderRadius: '8px', color: isActive ? '#fff' : 'var(--accent-cyan)', background: isActive ? 'linear-gradient(135deg,var(--primary),var(--secondary))' : 'transparent', fontWeight: isActive ? 600 : 500, fontSize: '0.95rem', transition: 'all 0.2s' }}>
                   <FlaskConical size={18} />AI Study Suite
@@ -121,6 +131,9 @@ export default function MainLayout() {
 
       {/* Top Header */}
       <header className="top-header">
+        <button className="mobile-menu-btn" onClick={() => setIsSidebarOpen(true)}>
+          <Menu size={22} />
+        </button>
         <div className="header-search">
           <Search size={17} className="search-icon" />
           <input

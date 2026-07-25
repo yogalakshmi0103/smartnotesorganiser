@@ -27,17 +27,25 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="full-page-center">
-      <div className="glass-card" style={{ width: '420px', padding: '36px' }}>
-        <div style={{ textAlignment: 'center', textAlign: 'center', marginBottom: '24px' }}>
-          <div className="brand-logo" style={{ margin: '0 auto 12px auto' }}>
-            <BookOpen size={24} />
-          </div>
-          <h2 style={{ fontSize: '1.5rem', fontWeight: 800 }}>Student Login</h2>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginTop: '4px' }}>
-            Access your Smart Notes & Exam Workspace
-          </p>
+    <div className="auth-container">
+      <div className="auth-hero">
+        <div className="auth-hero-content">
+          <h1>SmartNotes</h1>
+          <p>Your intelligent engineering study workspace. Organize notes, track syllabus, and ace your exams with AI.</p>
         </div>
+      </div>
+      
+      <div className="auth-form-side">
+        <div className="glass-card" style={{ width: '420px', maxWidth: '100%', padding: '36px' }}>
+          <div style={{ textAlignment: 'center', textAlign: 'center', marginBottom: '24px' }}>
+            <div className="brand-logo" style={{ margin: '0 auto 12px auto' }}>
+              <BookOpen size={24} />
+            </div>
+            <h2 style={{ fontSize: '1.5rem', fontWeight: 800 }}>Student Login</h2>
+            <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginTop: '4px' }}>
+              Access your Smart Notes & Exam Workspace
+            </p>
+          </div>
 
         {error && (
           <div style={{ padding: '10px 14px', background: 'rgba(244,63,94,0.15)', border: '1px solid var(--accent-rose)', borderRadius: '8px', color: '#fda4af', fontSize: '0.85rem', marginBottom: '16px' }}>
@@ -106,6 +114,7 @@ export default function LoginPage() {
         <div style={{ textAlign: 'center', marginTop: '20px', fontSize: '0.88rem', color: 'var(--text-muted)' }}>
           Don't have an account? <Link to="/register" style={{ color: 'var(--accent-cyan)', fontWeight: 600 }}>Register Now</Link>
         </div>
+      </div>
       </div>
     </div>
   );

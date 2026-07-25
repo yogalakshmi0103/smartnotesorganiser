@@ -29,17 +29,25 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="full-page-center">
-      <div className="glass-card" style={{ width: '480px', padding: '36px' }}>
-        <div style={{ textAlign: 'center', marginBottom: '24px' }}>
-          <div className="brand-logo" style={{ margin: '0 auto 12px auto' }}>
-            <BookOpen size={24} />
-          </div>
-          <h2 style={{ fontSize: '1.5rem', fontWeight: 800 }}>Student Registration</h2>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginTop: '4px' }}>
-            Create your Engineering Study Workspace Account
-          </p>
+    <div className="auth-container">
+      <div className="auth-hero">
+        <div className="auth-hero-content">
+          <h1>Join SmartNotes</h1>
+          <p>Join thousands of engineering students organizing their semesters, tracking syllabus, and sharing study materials.</p>
         </div>
+      </div>
+      
+      <div className="auth-form-side">
+        <div className="glass-card" style={{ width: '480px', maxWidth: '100%', padding: '36px' }}>
+          <div style={{ textAlign: 'center', marginBottom: '24px' }}>
+            <div className="brand-logo" style={{ margin: '0 auto 12px auto' }}>
+              <BookOpen size={24} />
+            </div>
+            <h2 style={{ fontSize: '1.5rem', fontWeight: 800 }}>Student Registration</h2>
+            <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginTop: '4px' }}>
+              Create your Engineering Study Workspace Account
+            </p>
+          </div>
 
         {error && (
           <div style={{ padding: '10px 14px', background: 'rgba(244,63,94,0.15)', border: '1px solid var(--accent-rose)', borderRadius: '8px', color: '#fda4af', fontSize: '0.85rem', marginBottom: '16px' }}>
@@ -126,6 +134,7 @@ export default function RegisterPage() {
         <div style={{ textAlign: 'center', marginTop: '20px', fontSize: '0.88rem', color: 'var(--text-muted)' }}>
           Already registered? <Link to="/login" style={{ color: 'var(--accent-cyan)', fontWeight: 600 }}>Login Here</Link>
         </div>
+      </div>
       </div>
     </div>
   );

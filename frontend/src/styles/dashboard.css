@@ -8,7 +8,7 @@
 .page-title-group h1 {
   font-size: 1.8rem;
   font-weight: 800;
-  background: linear-gradient(135deg, #ffffff 40%, var(--text-muted) 100%);
+  background: linear-gradient(135deg, var(--text-main) 40%, var(--text-muted) 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
 }
@@ -59,7 +59,7 @@
   font-size: 1.75rem;
   font-weight: 800;
   line-height: 1.1;
-  color: #ffffff;
+  color: var(--text-main);
 }
 
 .kpi-label {

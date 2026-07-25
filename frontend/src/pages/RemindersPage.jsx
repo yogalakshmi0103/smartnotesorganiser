@@ -10,11 +10,21 @@ export default function RemindersPage() {
   const [showModal, setShowModal] = useState(false);
   const [form, setForm] = useState({ subject_id: '', title: '', exam_date: '', exam_time: '10:00', units_to_revise: '', priority: 'medium' });
 
-  useEffect(() => {
+  const fetchActiveReminders = () => {
     api.get('/reminders')
-      .then(res => setReminders(res.data))
+      .then(res => {
+        const activeReminders = res.data.filter(rem => {
+          const deadline = new Date(`${rem.exam_date.split('T')[0]}T${rem.exam_time || '23:59:00'}`);
+          return deadline > new Date();
+        });
+        setReminders(activeReminders);
+      })
       .catch(() => addToast('Failed to load reminders.', 'error'))
       .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    fetchActiveReminders();
   }, []);
 
   const handleAdd = async (e) => {
@@ -27,7 +37,7 @@ export default function RemindersPage() {
       setShowModal(false);
       setForm({ subject_id: '', title: '', exam_date: '', exam_time: '10:00', units_to_revise: '', priority: 'medium' });
       // Refresh to get full data with subject_name
-      api.get('/reminders').then(r => setReminders(r.data));
+      fetchActiveReminders();
     } catch (err) {
       addToast(err.response?.data?.message || 'Failed to add reminder.', 'error');
     }
