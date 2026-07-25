@@ -7,14 +7,18 @@ export default function RegisterPage() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [semester, setSemester] = useState('5');
-  const [department, setDepartment] = useState('Computer Science & Engineering');
+  const [semester, setSemester] = useState('');
+  const [department, setDepartment] = useState('');
   const [error, setError] = useState('');
   const { register, loading } = useContext(AuthContext);
   const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!semester || !department) {
+      setError('Please select both your semester and department.');
+      return;
+    }
     setError('');
     const result = await register(name, email, password, semester, department);
     if (result.success) {
@@ -95,14 +99,16 @@ export default function RegisterPage() {
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
             <div className="form-group">
               <label className="form-label">Semester:</label>
-              <select className="form-select" value={semester} onChange={(e) => setSemester(e.target.value)}>
+              <select className="form-select" value={semester} onChange={(e) => setSemester(e.target.value)} style={{ color: semester ? 'inherit' : 'var(--text-muted)' }} required>
+                <option value="" disabled>Select semester...</option>
                 {[1, 2, 3, 4, 5, 6, 7, 8].map(s => <option key={s} value={s}>Semester {s}</option>)}
               </select>
             </div>
 
             <div className="form-group">
               <label className="form-label">Department:</label>
-              <select className="form-select" value={department} onChange={(e) => setDepartment(e.target.value)}>
+              <select className="form-select" value={department} onChange={(e) => setDepartment(e.target.value)} style={{ color: department ? 'inherit' : 'var(--text-muted)' }} required>
+                <option value="" disabled>Select department...</option>
                 <option value="Computer Science & Engineering">CSE</option>
                 <option value="Information Technology">IT</option>
                 <option value="Electronics & Communication">ECE</option>

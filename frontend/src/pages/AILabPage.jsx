@@ -1,19 +1,24 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useContext } from 'react';
 import { useOutletContext } from 'react-router-dom';
-import { Bot, Send, X, Mic, MicOff, RotateCcw } from 'lucide-react';
+import { AuthContext } from '../context/AuthContext';
+import { Bot, Send, X, Mic, MicOff, RotateCcw, Trash2 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import api from '../api/axiosInstance';
 
 export default function AILabPage() {
   const { addToast, subjects } = useOutletContext();
-  const [activeTab, setActiveTab] = useState('flashcards');
+  const { user } = useContext(AuthContext);
+  const [activeTab, setActiveTab] = useState('chat');
+
+  const currentSemester = user?.semester || 1;
+  const filteredSubjects = subjects.filter(s => Number(s.semester) === Number(currentSemester));
 
   const tabs = [
+    { id: 'chat', label: '🤖 AI Chat' },
     { id: 'flashcards', label: '🃏 Flashcards' },
     { id: 'quiz', label: '🎯 Practice Quiz' },
     { id: 'summary', label: '✨ AI Summary' },
     { id: 'voice', label: '🎙️ Voice Notes' },
-    { id: 'chat', label: '🤖 AI Chat' },
   ];
 
   return (
@@ -35,11 +40,11 @@ export default function AILabPage() {
         ))}
       </div>
 
-      {activeTab === 'flashcards' && <FlashcardsTab subjects={subjects} addToast={addToast} />}
-      {activeTab === 'quiz' && <QuizTab subjects={subjects} addToast={addToast} />}
+      {activeTab === 'flashcards' && <FlashcardsTab subjects={filteredSubjects} addToast={addToast} />}
+      {activeTab === 'quiz' && <QuizTab subjects={filteredSubjects} addToast={addToast} />}
       {activeTab === 'summary' && <SummaryTab addToast={addToast} />}
       {activeTab === 'voice' && <VoiceTab addToast={addToast} />}
-      {activeTab === 'chat' && <ChatTab />}
+      {activeTab === 'chat' && <ChatTab addToast={addToast} currentSemester={currentSemester} />}
     </>
   );
 }
@@ -295,41 +300,158 @@ function VoiceTab({ addToast }) {
 }
 
 /* ---- AI Chat ---- */
-function ChatTab() {
+function ChatTab({ addToast, currentSemester }) {
+  const [sessions, setSessions] = useState([]);
+  const [activeSessionId, setActiveSessionId] = useState(null);
   const [messages, setMessages] = useState([
-    { role: 'bot', text: '👋 Hi! I am your AI Study Assistant powered by Google Gemini. Ask me anything about your engineering subjects!' }
+    { role: 'bot', text: '👋 Hi! I am your AI Study Assistant. Select a chat or start a new one!' }
   ]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const bottomRef = useRef(null);
+
+  useEffect(() => {
+    fetchSessions();
+  }, [currentSemester]);
+
+  const fetchSessions = async () => {
+    try {
+      const res = await api.get(`/ai/chat/sessions?semester=${currentSemester}`);
+      setSessions(res.data);
+      if (res.data.length > 0 && !activeSessionId) {
+        loadSession(res.data[0].id);
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const loadSession = async (id) => {
+    setActiveSessionId(id);
+    setMessages([]);
+    try {
+      const res = await api.get(`/ai/chat/${id}`);
+      if (res.data.length > 0) {
+        setMessages([
+          { role: 'bot', text: '👋 Welcome back to this chat.' },
+          ...res.data.map(c => ({ role: c.role === 'ai' ? 'bot' : 'user', text: c.text }))
+        ]);
+      } else {
+        setMessages([{ role: 'bot', text: '👋 This is a new chat session. Ask me anything!' }]);
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const startNewSession = async () => {
+    try {
+      const res = await api.post('/ai/chat/sessions', { semester: currentSemester });
+      setSessions([res.data, ...sessions]);
+      setActiveSessionId(res.data.id);
+      setMessages([{ role: 'bot', text: '👋 New chat started. Ask me anything about your engineering subjects!' }]);
+    } catch (err) {
+      if (addToast) addToast('Failed to start new chat', 'error');
+    }
+  };
 
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages]);
 
   const send = async () => {
     const text = input.trim();
     if (!text) return;
+    
+    let targetSessionId = activeSessionId;
+    if (!targetSessionId) {
+       try {
+         const res = await api.post('/ai/chat/sessions', { semester: currentSemester, title: text.substring(0, 25) + '...' });
+         targetSessionId = res.data.id;
+         setActiveSessionId(targetSessionId);
+         setSessions([res.data, ...sessions]);
+       } catch (err) {
+         if (addToast) addToast('Error creating chat', 'error');
+         return;
+       }
+    }
+
     setMessages(m => [...m, { role: 'user', text }]);
     setInput('');
     setLoading(true);
     try {
-      const res = await api.post('/ai/chat', { query: text });
+      const res = await api.post(`/ai/chat/${targetSessionId}`, { query: text });
       setMessages(m => [...m, { role: 'bot', text: res.data.reply }]);
+      fetchSessions(); 
     } catch {
       setMessages(m => [...m, { role: 'bot', text: 'Sorry, I could not process your request. Please try again.' }]);
     }
     setLoading(false);
   };
 
+  const deleteSession = async (e, id) => {
+    e.stopPropagation();
+    if (window.confirm("Delete this chat?")) {
+      try {
+        await api.delete(`/ai/chat/${id}`);
+        const updated = sessions.filter(s => s.id !== id);
+        setSessions(updated);
+        if (activeSessionId === id) {
+          if (updated.length > 0) loadSession(updated[0].id);
+          else { setActiveSessionId(null); setMessages([{ role: 'bot', text: '👋 Start a new chat!' }]); }
+        }
+        if (addToast) addToast('Chat deleted', 'success');
+      } catch (err) {
+        if (addToast) addToast('Failed to delete chat', 'error');
+      }
+    }
+  };
+
   return (
-    <div style={{ maxWidth: '700px', margin: '0 auto' }}>
-      <div className="glass-card" style={{ display: 'flex', flexDirection: 'column', height: '520px', overflow: 'hidden' }}>
-        <div style={{ padding: '16px 20px', background: 'linear-gradient(135deg,var(--primary),var(--secondary))', color: '#fff', display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <Bot size={22} />
-          <div>
-            <div style={{ fontWeight: 700 }}>AI Study Assistant</div>
-            <div style={{ fontSize: '0.8rem', opacity: 0.85 }}>Powered by Google Gemini</div>
+    <div style={{ maxWidth: '900px', margin: '0 auto', display: 'flex', gap: '20px', height: '520px' }}>
+      
+      {/* Sidebar for Sessions */}
+      <div className="glass-card" style={{ width: '260px', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+        <div style={{ padding: '16px', borderBottom: '1px solid var(--glass-border)' }}>
+          <button className="btn btn-primary" style={{ width: '100%', justifyContent: 'center' }} onClick={startNewSession}>
+            + New Chat
+          </button>
+        </div>
+        <div style={{ flex: 1, overflowY: 'auto', padding: '12px' }}>
+          {sessions.length === 0 ? (
+            <div style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: '20px' }}>No chats in Semester {currentSemester}</div>
+          ) : (
+            sessions.map(s => (
+              <div key={s.id} onClick={() => loadSession(s.id)}
+                style={{
+                  padding: '12px', marginBottom: '8px', borderRadius: '8px', cursor: 'pointer',
+                  background: activeSessionId === s.id ? 'var(--primary)' : 'var(--bg-glass)',
+                  color: activeSessionId === s.id ? '#fff' : 'var(--text-main)',
+                  display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                  border: activeSessionId === s.id ? 'none' : '1px solid var(--glass-border)'
+                }}>
+                <div style={{ fontSize: '0.88rem', fontWeight: 600, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>
+                  {s.title}
+                </div>
+                <button onClick={(e) => deleteSession(e, s.id)} style={{ background: 'transparent', border: 'none', color: 'inherit', opacity: 0.7, cursor: 'pointer' }}>
+                  <Trash2 size={14} />
+                </button>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+
+      {/* Main Chat Area */}
+      <div className="glass-card" style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+        <div style={{ padding: '16px 20px', background: 'linear-gradient(135deg,var(--primary),var(--secondary))', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <Bot size={22} />
+            <div>
+              <div style={{ fontWeight: 700 }}>AI Study Assistant</div>
+              <div style={{ fontSize: '0.8rem', opacity: 0.85 }}>Semester {currentSemester}</div>
+            </div>
           </div>
         </div>
+        
         <div style={{ flex: 1, overflowY: 'auto', padding: '16px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
           {messages.map((msg, i) => (
             <div key={i} style={{ maxWidth: '82%', padding: '10px 14px', borderRadius: '14px', fontSize: '0.9rem', lineHeight: 1.5, alignSelf: msg.role === 'user' ? 'flex-end' : 'flex-start', background: msg.role === 'user' ? 'var(--primary)' : 'var(--bg-glass)', border: msg.role === 'bot' ? '1px solid var(--glass-border)' : 'none', color: msg.role === 'user' ? '#fff' : 'var(--text-main)' }} className={msg.role === 'bot' ? 'markdown-body' : ''}>
@@ -339,8 +461,9 @@ function ChatTab() {
           {loading && <div style={{ alignSelf: 'flex-start', color: 'var(--text-muted)', fontSize: '0.88rem', padding: '10px 14px', background: 'var(--bg-glass)', borderRadius: '14px', border: '1px solid var(--glass-border)' }}>⏳ Thinking...</div>}
           <div ref={bottomRef} />
         </div>
+        
         <div style={{ padding: '12px 16px', borderTop: '1px solid var(--glass-border)', display: 'flex', gap: '10px' }}>
-          <input className="form-input" placeholder="Ask about Normalization, Deadlock, CPU Scheduling..." value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => e.key === 'Enter' && send()} style={{ flex: 1 }} />
+          <input className="form-input" placeholder="Ask a question..." value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => e.key === 'Enter' && send()} style={{ flex: 1 }} />
           <button className="btn btn-primary btn-sm" onClick={send} disabled={loading || !input.trim()}><Send size={16} /></button>
         </div>
       </div>

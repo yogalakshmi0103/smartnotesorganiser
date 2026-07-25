@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useContext } from 'react';
 import { useOutletContext } from 'react-router-dom';
+import { AuthContext } from '../context/AuthContext';
 import { FileText, Star, Eye, X, ExternalLink, Edit2, Trash2, CheckCircle } from 'lucide-react';
 import api from '../api/axiosInstance';
 
@@ -7,6 +8,7 @@ const FILE_ICONS = { pdf: '📄', ppt: '📊', docx: '📝', image: '🖼️', a
 
 export default function NotesPage() {
   const { addToast, subjects } = useOutletContext();
+  const { user } = useContext(AuthContext);
   const [notes, setNotes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [subjectFilter, setSubjectFilter] = useState('all');
@@ -27,7 +29,15 @@ export default function NotesPage() {
     fetchNotes();
   }, []);
 
-  const filtered = notes.filter(n => {
+  const currentSemester = user?.semester || 1;
+  const filteredSubjects = subjects.filter(s => Number(s.semester) === Number(currentSemester));
+
+  const semesterNotes = notes.filter(n => {
+    const sub = subjects.find(s => s.id === n.subject_id);
+    return sub && Number(sub.semester) === Number(currentSemester);
+  });
+
+  const filtered = semesterNotes.filter(n => {
     if (subjectFilter !== 'all' && String(n.subject_id) !== String(subjectFilter)) return false;
     if (catFilter !== 'all' && n.category_name !== catFilter) return false;
     if (typeFilter !== 'all' && n.file_type !== typeFilter) return false;
@@ -77,7 +87,7 @@ export default function NotesPage() {
       <div className="page-header">
         <div className="page-title-group">
           <h1>Notes Library & Study Materials 📄</h1>
-          <p>{notes.length} files · PDF, PPT, DOCX, Images, Voice Notes, YouTube</p>
+          <p>{semesterNotes.length} files · PDF, PPT, DOCX, Images, Voice Notes, YouTube</p>
         </div>
       </div>
 
@@ -85,7 +95,7 @@ export default function NotesPage() {
       <div className="glass-card" style={{ padding: '16px 20px', marginBottom: '24px', display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'center' }}>
         <select className="form-select" style={{ width: '200px' }} value={subjectFilter} onChange={e => setSubjectFilter(e.target.value)}>
           <option value="all">All Subjects</option>
-          {subjects.map(s => <option key={s.id} value={s.id}>{s.subject_name.split('(')[0].trim()}</option>)}
+          {filteredSubjects.map(s => <option key={s.id} value={s.id}>{s.subject_name.split('(')[0].trim()}</option>)}
         </select>
         <select className="form-select" style={{ width: '160px' }} value={catFilter} onChange={e => setCatFilter(e.target.value)}>
           <option value="all">All Categories</option>
@@ -231,9 +241,22 @@ function NoteViewModal({ note, subjects, onClose, addToast }) {
           <iframe
             src={(() => {
               if (!fileUrl) return '';
-              if (fileUrl.includes('watch?v=')) return fileUrl.replace('watch?v=', 'embed/');
-              if (fileUrl.includes('youtu.be/')) return fileUrl.replace('youtu.be/', 'www.youtube.com/embed/');
-              return fileUrl;
+              let url = fileUrl;
+              if (!url.startsWith('http://') && !url.startsWith('https://')) {
+                url = 'https://' + url;
+              }
+              try {
+                const urlObj = new URL(url);
+                if (urlObj.hostname.includes('youtube.com') && urlObj.searchParams.has('v')) {
+                  return `https://www.youtube.com/embed/${urlObj.searchParams.get('v')}`;
+                }
+                if (urlObj.hostname.includes('youtu.be')) {
+                  return `https://www.youtube.com/embed${urlObj.pathname}`;
+                }
+                return url;
+              } catch (e) {
+                return url;
+              }
             })()}
             style={{ width: '100%', height: '320px', border: 'none', borderRadius: '8px' }}
             allowFullScreen title="YouTube Video"

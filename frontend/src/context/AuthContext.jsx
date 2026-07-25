@@ -9,19 +9,21 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     const verifySession = async () => {
-      const saved = localStorage.getItem('sno_current_user');
+      const saved = sessionStorage.getItem('sno_current_user');
       if (saved) {
         try {
           const parsed = JSON.parse(saved);
-          // Set authorization header explicitly for this check
-          await api.get('/auth/profile', {
+          const res = await api.get('/auth/profile', {
             headers: { Authorization: `Bearer ${parsed.token}` }
           });
-          setUser(parsed);
+          // Update sessionStorage in case DB has newer data
+          const updatedUser = { ...parsed, ...res.data };
+          sessionStorage.setItem('sno_current_user', JSON.stringify(updatedUser));
+          setUser(updatedUser);
         } catch (err) {
           console.error("Session invalid or expired", err);
           setUser(null);
-          localStorage.removeItem('sno_current_user');
+          sessionStorage.removeItem('sno_current_user');
         }
       }
       setLoading(false);
@@ -29,16 +31,16 @@ export function AuthProvider({ children }) {
     verifySession();
   }, []);
 
-  const login = async (email, password) => {
+  const login = async (email, password, semester = null) => {
     setLoading(true);
     try {
-      const res = await api.post('/auth/login', { email, password });
+      const res = await api.post('/auth/login', { email, password, semester });
       const userData = {
         token: res.data.token,
         ...res.data.user
       };
       setUser(userData);
-      localStorage.setItem('sno_current_user', JSON.stringify(userData));
+      sessionStorage.setItem('sno_current_user', JSON.stringify(userData));
       setLoading(false);
       return { success: true };
     } catch (err) {
@@ -56,7 +58,7 @@ export function AuthProvider({ children }) {
         ...res.data.user
       };
       setUser(userData);
-      localStorage.setItem('sno_current_user', JSON.stringify(userData));
+      sessionStorage.setItem('sno_current_user', JSON.stringify(userData));
       setLoading(false);
       return { success: true };
     } catch (err) {
@@ -67,6 +69,8 @@ export function AuthProvider({ children }) {
 
   const logout = () => {
     setUser(null);
+    sessionStorage.removeItem('sno_current_user');
+    // Also clear localStorage just in case it was used previously
     localStorage.removeItem('sno_current_user');
   };
 

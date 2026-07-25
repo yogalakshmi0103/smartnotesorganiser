@@ -35,11 +35,27 @@ export default function DashboardPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  const totalNotes = notes.length;
-  const bookmarked = notes.filter(n => n.is_bookmarked || n.is_favorite).length;
-  const completedUnits = progress.filter(p => p.is_completed).length;
-  const totalUnits = progress.length || 1;
-  const progressPct = Math.round((completedUnits / totalUnits) * 100);
+  const currentSemester = user?.semester || 1;
+  
+  const filteredSubjects = subjects.filter(s => Number(s.semester) === Number(currentSemester));
+  const filteredNotes = notes.filter(n => {
+    const sub = subjects.find(s => s.id === n.subject_id);
+    return sub && Number(sub.semester) === Number(currentSemester);
+  });
+  const filteredReminders = reminders.filter(r => {
+    const sub = subjects.find(s => s.id === r.subject_id);
+    return sub && Number(sub.semester) === Number(currentSemester);
+  });
+  const filteredProgress = progress.filter(p => {
+    const sub = subjects.find(s => s.id === p.subject_id);
+    return sub && Number(sub.semester) === Number(currentSemester);
+  });
+
+  const totalNotes = filteredNotes.length;
+  const bookmarked = filteredNotes.filter(n => n.is_bookmarked || n.is_favorite).length;
+  const completedUnits = filteredProgress.filter(p => p.is_completed).length;
+  const totalUnits = filteredProgress.length || 1;
+  const progressPct = filteredProgress.length === 0 ? 0 : Math.round((completedUnits / totalUnits) * 100);
 
   const avatarLetters = user?.name ? user.name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2) : 'ST';
 
@@ -59,7 +75,7 @@ export default function DashboardPage() {
       <div className="kpi-grid">
         {[
           { label: 'Total Notes', value: totalNotes, icon: <FileText size={22} />, cls: '' },
-          { label: 'Active Subjects', value: subjects.length, icon: <BookOpen size={22} />, cls: 'purple' },
+          { label: 'Active Subjects', value: filteredSubjects.length, icon: <BookOpen size={22} />, cls: 'purple' },
           { label: 'Saved & Bookmarked', value: bookmarked, icon: <Star size={22} />, cls: 'cyan' },
           { label: 'Syllabus Progress', value: `${progressPct}%`, icon: <TrendingUp size={22} />, cls: 'emerald' },
         ].map(kpi => (
@@ -84,7 +100,7 @@ export default function DashboardPage() {
               </h3>
               <button className="btn btn-secondary btn-sm" onClick={() => navigate('/notes')}>View All <ChevronRight size={14} /></button>
             </div>
-            {notes.length === 0 ? (
+            {filteredNotes.length === 0 ? (
               <div style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>
                 <FileText size={48} style={{ margin: '0 auto 12px auto', opacity: 0.3 }} />
                 <p>No notes uploaded yet.</p>
@@ -94,15 +110,15 @@ export default function DashboardPage() {
               </div>
             ) : (
               <div className="notes-grid">
-                {notes.slice(0, 3).map(note => (
-                  <NoteCard key={note.id} note={note} subjects={subjects} onNavigate={() => navigate('/notes')} />
+                {filteredNotes.slice(0, 3).map(note => (
+                  <NoteCard key={note.id} note={note} subjects={filteredSubjects} onNavigate={() => navigate('/notes')} />
                 ))}
               </div>
             )}
           </div>
 
           {/* Study Progress Overview */}
-          {subjects.length > 0 && (
+          {filteredSubjects.length > 0 && (
             <div className="dash-section glass-card">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
                 <h3 style={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -110,8 +126,8 @@ export default function DashboardPage() {
                 </h3>
                 <button className="btn btn-secondary btn-sm" onClick={() => navigate('/tracker')}>Full Tracker <ChevronRight size={14} /></button>
               </div>
-              {subjects.slice(0, 3).map(sub => {
-                const subProgress = progress.filter(p => p.subject_id === sub.id);
+              {filteredSubjects.slice(0, 3).map(sub => {
+                const subProgress = filteredProgress.filter(p => p.subject_id === sub.id);
                 const done = subProgress.filter(p => p.is_completed).length;
                 const total = subProgress.length || 1;
                 const pct = Math.round((done / total) * 100);
@@ -141,9 +157,9 @@ export default function DashboardPage() {
               </h3>
               <button className="btn btn-secondary btn-sm" onClick={() => navigate('/reminders')}>View All</button>
             </div>
-            {reminders.length === 0 ? (
+            {filteredReminders.length === 0 ? (
               <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>No upcoming reminders. <button onClick={() => navigate('/reminders')} style={{ color: 'var(--primary)', cursor: 'pointer' }}>Add one →</button></p>
-            ) : reminders.slice(0, 3).map(rem => (
+            ) : filteredReminders.slice(0, 3).map(rem => (
               <div key={rem.id} style={{ padding: '12px 14px', background: 'var(--bg-glass)', borderRadius: '8px', marginBottom: '10px', border: '1px solid var(--glass-border)' }}>
                 <div style={{ fontWeight: 600, fontSize: '0.92rem', marginBottom: '4px' }}>{rem.title}</div>
                 <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{rem.subject_name} · {new Date(rem.exam_date).toLocaleDateString()}</div>

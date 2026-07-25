@@ -1,12 +1,17 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useContext } from 'react';
 import { useOutletContext } from 'react-router-dom';
+import { AuthContext } from '../context/AuthContext';
 import { TrendingUp, CheckCircle, Circle } from 'lucide-react';
 import api from '../api/axiosInstance';
 
 export default function TrackerPage() {
   const { addToast, subjects } = useOutletContext();
+  const { user } = useContext(AuthContext);
   const [progress, setProgress] = useState([]);
   const [loading, setLoading] = useState(true);
+
+  const currentSemester = user?.semester || 1;
+  const filteredSubjects = subjects.filter(s => Number(s.semester) === Number(currentSemester));
 
   useEffect(() => {
     api.get('/progress')
@@ -27,8 +32,14 @@ export default function TrackerPage() {
 
   if (loading) return <Spinner />;
 
-  const totalCompleted = progress.filter(p => p.is_completed).length;
-  const totalUnits = progress.length;
+  // Only count progress for subjects in the current semester
+  const filteredProgress = progress.filter(p => {
+    const sub = subjects.find(s => s.id === p.subject_id);
+    return sub && Number(sub.semester) === Number(currentSemester);
+  });
+
+  const totalCompleted = filteredProgress.filter(p => p.is_completed).length;
+  const totalUnits = filteredProgress.length;
   const overallPct = totalUnits ? Math.round((totalCompleted / totalUnits) * 100) : 0;
 
   return (
@@ -52,15 +63,15 @@ export default function TrackerPage() {
       </div>
 
       {/* Per-Subject Progress */}
-      {subjects.length === 0 ? (
+      {filteredSubjects.length === 0 ? (
         <div className="glass-card" style={{ padding: '60px', textAlign: 'center' }}>
           <TrendingUp size={56} style={{ margin: '0 auto 16px auto', opacity: 0.3 }} />
-          <p style={{ color: 'var(--text-muted)' }}>Add subjects and progress units from the backend to track your study progress.</p>
+          <p style={{ color: 'var(--text-muted)' }}>Add subjects and progress units for Semester {currentSemester} to track your study progress.</p>
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-          {subjects.map(sub => {
-            const subProgress = progress.filter(p => p.subject_id === sub.id);
+          {filteredSubjects.map(sub => {
+            const subProgress = filteredProgress.filter(p => p.subject_id === sub.id);
             const done = subProgress.filter(p => p.is_completed).length;
             const total = subProgress.length;
             const pct = total ? Math.round((done / total) * 100) : 0;

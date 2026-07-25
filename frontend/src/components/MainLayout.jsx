@@ -16,6 +16,7 @@ export default function MainLayout() {
   const [toasts, setToasts] = useState([]);
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [subjects, setSubjects] = useState([]);
+  const [remindersCount, setRemindersCount] = useState(0);
 
   useEffect(() => {
     document.body.setAttribute('data-theme', theme);
@@ -23,6 +24,7 @@ export default function MainLayout() {
 
   useEffect(() => {
     api.get('/subjects').then(res => setSubjects(res.data)).catch(() => {});
+    api.get('/reminders').then(res => setRemindersCount(res.data.length)).catch(() => {});
   }, []);
 
   const handleLogout = () => {
@@ -135,7 +137,7 @@ export default function MainLayout() {
           </button>
           <button className="icon-btn" onClick={() => navigate('/reminders')} title="Reminders">
             <Bell size={18} />
-            <span className="badge-dot"></span>
+            {remindersCount > 0 && <span className="badge-dot"></span>}
           </button>
           <button className="btn btn-primary btn-sm" onClick={() => setShowUploadModal(true)}>
             <Upload size={16} /> Upload Note

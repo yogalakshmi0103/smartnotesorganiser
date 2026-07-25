@@ -165,11 +165,65 @@ exports.generateFlashcards = async (req, res) => {
   }
 };
 
+const crypto = require('crypto');
+
+exports.getChatSessions = async (req, res) => {
+  try {
+    const { semester } = req.query;
+    const [sessions] = await pool.query(
+      'SELECT id, title, updated_at FROM chat_sessions WHERE user_id = ? AND semester = ? ORDER BY updated_at DESC',
+      [req.user.id, semester || req.user.semester || 1]
+    );
+    res.json(sessions);
+  } catch (err) {
+    res.status(500).json({ message: 'Failed to load sessions', error: err.message });
+  }
+};
+
+exports.createChatSession = async (req, res) => {
+  try {
+    const { semester, title } = req.body;
+    const sessionId = crypto.randomBytes(8).toString('hex');
+    await pool.query(
+      'INSERT INTO chat_sessions (id, user_id, semester, title) VALUES (?, ?, ?, ?)',
+      [sessionId, req.user.id, semester || req.user.semester || 1, title || 'New Chat Session']
+    );
+    res.status(201).json({ id: sessionId, title: title || 'New Chat Session' });
+  } catch (err) {
+    res.status(500).json({ message: 'Failed to create session', error: err.message });
+  }
+};
+
+exports.getChatHistory = async (req, res) => {
+  try {
+    const { sessionId } = req.params;
+    const [chats] = await pool.query(
+      'SELECT role, text FROM ai_chats WHERE session_id = ? AND user_id = ? ORDER BY id ASC',
+      [sessionId, req.user.id]
+    );
+    res.json(chats);
+  } catch (err) {
+    res.status(500).json({ message: 'Failed to load chat history', error: err.message });
+  }
+};
+
+exports.clearChatHistory = async (req, res) => {
+  try {
+    const { sessionId } = req.params;
+    await pool.query('DELETE FROM chat_sessions WHERE id = ? AND user_id = ?', [sessionId, req.user.id]);
+    res.json({ message: 'Chat session deleted' });
+  } catch (err) {
+    res.status(500).json({ message: 'Failed to delete chat session', error: err.message });
+  }
+};
+
 exports.aiChatBot = async (req, res) => {
   try {
+    const { sessionId } = req.params;
     const { query = '' } = req.body;
     const qLower = query.trim().toLowerCase();
     const model = getAIModel();
+    const userId = req.user.id;
 
     if (!qLower) {
       return res.json({ reply: "👋 Hi! Please ask a question or enter a topic." });
@@ -199,7 +253,16 @@ exports.aiChatBot = async (req, res) => {
         If you found related notes in the context, mention them specifically at the end of your response to help the student!`;
 
         const result = await model.generateContent(prompt);
-        return res.json({ reply: result.response.text() });
+        const replyText = result.response.text();
+
+        // Save history to db
+        await pool.query('INSERT INTO ai_chats (session_id, user_id, role, text) VALUES (?, ?, ?, ?)', [sessionId, userId, 'user', query]);
+        await pool.query('INSERT INTO ai_chats (session_id, user_id, role, text) VALUES (?, ?, ?, ?)', [sessionId, userId, 'ai', replyText]);
+
+        // Update session timestamp
+        await pool.query('UPDATE chat_sessions SET updated_at = CURRENT_TIMESTAMP WHERE id = ?', [sessionId]);
+
+        return res.json({ reply: replyText });
       } catch (err) {
         console.error('Gemini Chat failed:', err);
       }

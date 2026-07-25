@@ -6,14 +6,19 @@ import { BookOpen, Mail, Lock, ArrowRight } from 'lucide-react';
 export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [semester, setSemester] = useState('');
   const [error, setError] = useState('');
   const { login, loading } = useContext(AuthContext);
   const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!semester) {
+      setError('Please select your current semester.');
+      return;
+    }
     setError('');
-    const result = await login(email, password);
+    const result = await login(email, password, semester);
     if (result.success) {
       navigate('/dashboard');
     } else {
@@ -71,6 +76,22 @@ export default function LoginPage() {
               />
               <Lock size={18} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
             </div>
+          </div>
+
+          <div className="form-group">
+            <label className="form-label">Current Semester:</label>
+            <select
+              className="form-input"
+              value={semester}
+              onChange={(e) => setSemester(e.target.value)}
+              required
+              style={{ color: semester ? 'inherit' : 'var(--text-muted)' }}
+            >
+              <option value="" disabled>Select semester...</option>
+              {[1, 2, 3, 4, 5, 6, 7, 8].map(s => (
+                <option key={s} value={s}>Semester {s}</option>
+              ))}
+            </select>
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', fontSize: '0.85rem' }}>

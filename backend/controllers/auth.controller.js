@@ -39,7 +39,7 @@ exports.register = async (req, res) => {
 
 exports.login = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email, password, semester } = req.body;
     if (!email || !password) {
       return res.status(400).json({ message: 'Please provide email and password.' });
     }
@@ -55,6 +55,13 @@ exports.login = async (req, res) => {
       return res.status(400).json({ message: 'Invalid credentials.' });
     }
 
+    // Update semester if provided
+    let currentSemester = user.semester;
+    if (semester && parseInt(semester) >= 1 && parseInt(semester) <= 8) {
+      currentSemester = parseInt(semester);
+      await pool.query('UPDATE users SET semester = ? WHERE id = ?', [currentSemester, user.id]);
+    }
+
     const token = jwt.sign(
       { id: user.id, email: user.email, name: user.name },
       process.env.JWT_SECRET || 'super_secret_jwt_key_smart_notes_2026',
@@ -64,7 +71,7 @@ exports.login = async (req, res) => {
     res.json({
       message: 'Login successful!',
       token,
-      user: { id: user.id, name: user.name, email: user.email, semester: user.semester, department: user.department }
+      user: { id: user.id, name: user.name, email: user.email, semester: currentSemester, department: user.department }
     });
   } catch (err) {
     res.status(500).json({ message: err.message });
