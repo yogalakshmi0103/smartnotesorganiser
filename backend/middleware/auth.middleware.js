@@ -9,9 +9,7 @@ const verifyToken = (req, res, next) => {
   const token = authHeader && authHeader.split(' ')[1];
 
   if (!token) {
-    // For demo/dev fallback allow request or require token
-    req.user = { id: 1, name: 'Alex Pandian', email: 'alex.student@engg.edu' };
-    return next();
+    return res.status(401).json({ message: 'Authentication required. No token provided.' });
   }
 
   try {

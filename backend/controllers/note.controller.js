@@ -6,7 +6,7 @@ const pool = require('../config/db');
 
 exports.getNotes = async (req, res) => {
   try {
-    const userId = req.user ? req.user.id : 1;
+    const userId = req.user.id;
     const [rows] = await pool.query('SELECT * FROM notes WHERE user_id = ? ORDER BY id DESC', [userId]);
     res.json(rows);
   } catch (err) {
@@ -16,7 +16,7 @@ exports.getNotes = async (req, res) => {
 
 exports.addNote = async (req, res) => {
   try {
-    const userId = req.user ? req.user.id : 1;
+    const userId = req.user.id;
     const { subject_id, category_name, title, description, file_type, file_url, file_size } = req.body;
 
     const uploadedUrl = req.file ? `/uploads/${req.file.filename}` : (file_url || 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf');
@@ -67,7 +67,7 @@ exports.deleteNote = async (req, res) => {
 exports.markNoteComplete = async (req, res) => {
   try {
     const noteId = req.params.id;
-    const userId = req.user ? req.user.id : 1;
+    const userId = req.user.id;
     
     // Toggle completion status in notes table
     await pool.query('UPDATE notes SET is_completed = NOT is_completed WHERE id = ?', [noteId]);

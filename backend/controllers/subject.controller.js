@@ -6,7 +6,7 @@ const pool = require('../config/db');
 
 exports.getSubjects = async (req, res) => {
   try {
-    const userId = req.user ? req.user.id : 1;
+    const userId = req.user.id;
     const [rows] = await pool.query('SELECT * FROM subjects WHERE user_id = ? ORDER BY id ASC', [userId]);
     res.json(rows);
   } catch (err) {
@@ -16,7 +16,7 @@ exports.getSubjects = async (req, res) => {
 
 exports.addSubject = async (req, res) => {
   try {
-    const userId = req.user ? req.user.id : 1;
+    const userId = req.user.id;
     const { subject_name, subject_code, semester, color_code } = req.body;
 
     const [result] = await pool.query(
